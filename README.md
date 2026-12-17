@@ -44,6 +44,23 @@ Trong thư mục `booking/`, chạy `npm test` để kiểm tra API, giữ chỗ
 
 Nếu đã có Playwright và Chromium, chạy `npm run test:e2e` để thử luồng từ chọn bài đọc đến nhận link Google Meet. Xem [cách thiết lập kiểm thử trình duyệt](booking/README.md#kiểm-thử-trình-duyệt).
 
+## Kiểm tra bí mật trước khi commit
+
+Sau khi clone, cài [Gitleaks](https://github.com/gitleaks/gitleaks) và bật hook một lần từ thư mục gốc. Trên macOS với Homebrew, chạy các lệnh sau.
+
+```sh
+brew install gitleaks
+git config --local core.hooksPath .githooks
+```
+
+Nếu repo đã dùng hook riêng, tích hợp [pre-commit](.githooks/pre-commit) vào hook hiện có trước khi đổi `core.hooksPath`. Hook kiểm tra phần đã stage và dừng commit nếu phát hiện bí mật hoặc không chạy được Gitleaks.
+
+[GitHub Actions](.github/workflows/gitleaks.yml) quét lịch sử Git khi push, mở hoặc cập nhật pull request. [Cấu hình Gitleaks](.gitleaks.toml) giữ các quy tắc mặc định và kiểm tra thêm token Telegram, khóa tích hợp và link đặt lịch riêng. Để chạy cùng phép kiểm tra trên máy, dùng lệnh sau.
+
+```sh
+gitleaks git --config .gitleaks.toml --log-opts="--all --full-history" --redact=100 --no-banner
+```
+
 ## Mã nguồn
 
 | Phần | Tệp |

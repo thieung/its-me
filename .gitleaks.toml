@@ -1,0 +1,21 @@
+title = "thieunv.space"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "booking-private-link"
+description = "Private booking link for the customer or owner"
+regex = '''(?:/owner#|/#dat-lich/)[a-f0-9]{16}\.[A-Za-z0-9_-]{43}'''
+keywords = ["owner#", "#dat-lich/"]
+
+[[rules]]
+id = "booking-telegram-token"
+description = "Telegram bot token"
+regex = '''[0-9]{6,15}:[A-Za-z0-9_-]{30,60}'''
+
+[[rules]]
+id = "booking-service-secret"
+description = "Literal credential for the booking integrations"
+regex = '''(?i)(?:SEPAY_WEBHOOK_SECRET|DEWEE_MESSAGE_SECRET|GOCLAW_GATEWAY_TOKEN|TIEU_LICH_TELEGRAM_BOT_TOKEN)["']?\s*[:=]\s*["']?([a-z0-9_./+=:@-]{16,})'''
+secretGroup = 1
