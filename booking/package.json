@@ -1,0 +1,7 @@
+{
+  "name": "thieu-booking",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24.15"},
+  "scripts": {"start":"node server.mjs","test":"node --test test/*.test.mjs","ops":"node ops.mjs"}
+}

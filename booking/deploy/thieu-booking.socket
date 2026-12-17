@@ -1,0 +1,13 @@
+[Unit]
+Description=Tiểu Lịch · private booking agenda
+After=docker.service
+RequiresMountsFor=/var/lib/docker/volumes/dewee_dewee-workspace/_data/tieu-lich/booking
+
+[Socket]
+ListenStream=/var/lib/docker/volumes/dewee_dewee-workspace/_data/tieu-lich/booking/agenda.sock
+SocketMode=0660
+SocketGroup=1000
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Thiệu Nguyễn · Duyệt lịch 1-1</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1b1c1b,#f2f0ea);--muted:light-dark(#535552,#b3aea3);--card:light-dark(white,#1c1c1a);--line:light-dark(#dddeda,#3a3936);--accent:light-dark(#ad421b,#ef986c)}
+*{box-sizing:border-box}
+body{font:16px/1.55 system-ui,sans-serif;background:light-dark(#f8f8f6,#121210);color:var(--ink);margin:0}
+main{max-width:680px;margin:4vh auto;padding:20px}
+h1{letter-spacing:-.04em;line-height:1.1;font-size:clamp(28px,6vw,40px);margin:.4em 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:20px 0}
+small,#state,#error{font-weight:600;color:var(--accent)}
+dl{margin:0}dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-space:pre-wrap}
+dl div{display:grid;grid-template-columns:30% minmax(0,1fr);gap:10px;padding:10px 0}
+dl div+div{border-top:1px solid var(--line)}
+label{display:block;margin:14px 0}input,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
+input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
+input[type=checkbox]{accent-color:var(--accent);width:18px;height:18px;vertical-align:middle}
+button{cursor:pointer;font-weight:600;padding:11px 15px;margin:4px 5px 4px 0}
+button[type=submit]{color:var(--card);background:var(--ink)}button:disabled{opacity:.5}
+p{color:var(--muted)}a{color:var(--accent)}[hidden]{display:none!important}
+@media(max-width:430px){dl div{display:block}dt{font-size:.9rem}main{margin:0 auto;padding:16px}}
+</style>
+<main>
+<small id="label">TIỂU LỊCH · 1-1</small>
+<h1>Duyệt lịch tư vấn</h1>
+<div id="error" role="alert"></div>
+<div id="page" hidden>
+<section><div id="state"></div><dl id="info"></dl></section>
+<section id="propose" hidden>
+<form id="proposal">
+<label>Ngày hẹn<input type="date" required id="day"></label>
+<label>Giờ bắt đầu · Việt Nam<input type="time" required id="time"></label>
+<p>60 phút trong 20h–22h ngày thường hoặc 13h–15h cuối tuần.</p>
+<label id="weekend" hidden><input type="checkbox" id="open"> Mở nhận tư vấn ngày cuối tuần này</label>
+<label>Phí đã duyệt (đồng)<input type="number" min="1" max="4900000" required id="amount"></label>
+<label><input type="checkbox" required id="checked"> Tôi đã đối chiếu lịch và xác nhận mức phí.</label>
+<button type="submit">Duyệt và đề xuất giờ</button>
+<button type="button" id="decline">Từ chối</button>
+</form>
+</section>
+<section id="paid" hidden><form id="confirm">
+<label>Link Google Meet của sự kiện đã tạo<input type="url" id="meet" required placeholder="https://meet.google.com/…"></label>
+<label><input type="checkbox" id="verified" required> Đã kiểm tra giờ, tạo sự kiện và xác minh link.</label>
+<button type="submit">Xác nhận buổi hẹn</button></form></section>
+<section id="share">
+<strong>Link riêng cho khách</strong>
+<p>Gửi qua email hoặc Facebook của người đặt. Không chia sẻ địa chỉ trang duyệt này.</p>
+<input id="url" readonly aria-label="Link khách"><button type="button" id="copy">Sao chép link khách</button>
+</section>
+<button id="refresh" type="button">Cập nhật trạng thái</button>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const [id,token]=location.hash.slice(1).split(".")
+const labels={waiting:"Chờ duyệt",proposed:"Chờ khách chốt",pending:"Đang chờ chuyển khoản",paid:"Đã nhận đủ phí · Chờ tạo lịch",confirmed:"Đã xác nhận lịch",review:"Cần kiểm tra giao dịch · Chưa xác nhận",expired:"Hết hạn giữ chỗ",declined:"Đã từ chối"}
+let current
+function weekend(){
+ const yes=[0,6].includes(new Date($("day").value).getUTCDay())
+ $("weekend").hidden=!yes;$("open").required=yes;$("open").checked=false
+ $("time").min=yes?"13:00":"20:00";$("time").max=yes?"14:00":"21:00"
+ if($("time").value<$("time").min||$("time").value>$("time").max)$("time").value=$("time").min
+}
+$("day").onchange=weekend
+function show(b){
+ current=b
+ $("page").hidden=false
+ $("label").textContent=(b.mode==="live"?"TIỂU LỊCH":"THỬ NGHIỆM · KHÔNG THU TIỀN")+" · "+b.id
+ $("state").textContent=labels[b.state]
+ const f=b.form
+ $("info").replaceChildren()
+ for(const [key,value] of Object.entries({"Người đặt":f.name,"Liên hệ":f.contact,"Vấn đề":f.stuck,"Ngày rảnh":f.dates.join(", ")||"Linh hoạt","Giờ rảnh":f.time,"Công việc":f.role,"Cách làm":f.level,"Công cụ":f.tools.join(", "),"Khác":f.toolOther,"Ưu đãi":f.code,"Giờ hẹn":b.slot?.replace("T"," "),"Phí":b.amount.toLocaleString("vi-VN")+"đ","Meet":b.meet,"Đối soát":b.receipts.map(r=>"#"+r.tx+" · "+r.amount.toLocaleString("vi-VN")+"đ · "+r.result).join("\n")})){
+  if(!value)continue
+  const row=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd")
+  dt.textContent=key;dd.textContent=value;row.append(dt,dd);$("info").append(row)
+ }
+ $("proposal").reset();$("day").value=b.slot?.slice(0,10)||f.dates[0]||""
+ $("time").value=b.slot?.slice(11)||"20:00";weekend()
+ $("amount").value=b.amount;$("amount").readOnly=!f.code
+ $("propose").hidden=!["waiting","proposed","expired"].includes(b.state)
+ $("decline").hidden=b.state==="expired"
+ $("paid").hidden=b.state!=="paid"
+ $("url").value=b.customerLink
+ $("copy").textContent="Sao chép link khách"
+}
+async function request(action="",fields={}){
+ $("error").textContent=""
+ const buttons=[...document.querySelectorAll("button")];buttons.forEach(el=>el.disabled=true)
+ try{
+  if(!/^[0-9a-f]{16}$/.test(id)||!token)throw Error("Hãy mở link duyệt riêng trong Telegram.")
+  const r=await fetch("/api/owner/"+id+(action?"/"+action:""),{method:action?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:action?JSON.stringify({...fields,version:current.version}):undefined})
+  const b=await r.json()
+  if(!r.ok)throw Error(b.message)
+  show(b)
+ }catch(e){$("error").textContent=e.message}
+ finally{buttons.forEach(el=>el.disabled=false);window.scrollTo(0,0)}
+}
+$("proposal").onsubmit=e=>{e.preventDefault();request("propose",{day:$("day").value,time:$("time").value,openWeekend:$("open").checked,amount:Number($("amount").value),checked:$("checked").checked})}
+$("confirm").onsubmit=e=>{e.preventDefault();request("confirm",{meet:$("meet").value,checked:$("verified").checked})}
+$("decline").onclick=()=>{if(window.confirm("Từ chối yêu cầu này?"))request("decline")}
+$("refresh").onclick=()=>request()
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("url").value);$("copy").textContent="Đã sao chép"}catch{$("url").select();$("copy").textContent="Hãy sao chép phần đã chọn"}}
+request()
+</script></html>

@@ -1,0 +1,87 @@
+import {promisify} from "node:util"
+import {createRequire} from 'node:module'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {execFile} from 'node:child_process'
+import assert from 'node:assert/strict'
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright')
+const {build,config}=await import(process.cwd()+'/server.mjs')
+const dir=mkdtempSync(join(tmpdir(),'booking-e2e-'))
+const cfg=config({BOOKING_DATA:dir})
+const {server,s}=build(cfg)
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve))
+const port=server.address().port
+cfg.origin="http://127.0.0.1:"+port
+const browser=await chromium.launch()
+try{
+ const errors=[]
+ const pages=[]
+ for(const w of [390,1440]){
+  const p=await browser.newPage({viewport:{width:w,height:900},reducedMotion:"reduce"})
+  p.on("pageerror",err=>{errors.push(err);console.log(err.message)})
+  p.setDefaultTimeout(8000)
+  pages.push(p)
+ }
+ const [guest,admin]=pages
+ await guest.goto(cfg.origin+"/#tong-quan")
+ await guest.click("#step-7")
+ await guest.click('.mobile [data-id=doc-thu]')
+ assert.equal(await guest.getAttribute("#reading-list a:first-child","data-stages"),"7")
+ await guest.click("#more")
+ await guest.click("#sheet [data-id=danh-cho]")
+ await guest.locator(".fit-list summary").nth(2).click()
+ await guest.locator("[data-problem]").nth(2).click()
+ assert.match(await guest.inputValue("#f-stuck"),/review/)
+ await guest.click("#use-stage")
+ assert(await guest.isChecked("#l-7"))
+ await guest.locator("#extras summary").click()
+ const day=new Date(Date.now()+7*3600000+2*86400000)
+ while([0,6].includes(day.getUTCDay()))day.setUTCDate(day.getUTCDate()+1)
+ const iso=day.toISOString().slice(0,10)
+ await guest.fill('#f-name','Minh')
+ await guest.fill('#f-contact','minh@example.com')
+ await guest.fill('#f-stuck','Test Codex')
+ await guest.click('[data-day="'+iso+'"]')
+ await guest.context().setOffline(true)
+ await guest.click('#request-send')
+ await guest.locator('#status').filter({hasText:"Nội dung đã điền"}).waitFor()
+ assert.equal(await guest.inputValue("#f-stuck"),"Test Codex")
+ assert.equal(s.one("SELECT count(*) AS n FROM bookings").n,0)
+ await guest.context().setOffline(false)
+ await guest.click('#request-send')
+ await guest.waitForSelector('#waiting')
+ const booking=s.get(s.one("SELECT id FROM bookings").id)
+ assert.equal(booking.form.level,"What's next?")
+ await admin.goto(s.link(booking,"owner"))
+ await admin.waitForSelector('#checked')
+ await admin.check('#checked')
+ await admin.click('#proposal button[type=submit]')
+ await admin.getByText('Chờ khách chốt').waitFor()
+ await guest.reload()
+ await guest.waitForSelector('#proposal')
+ await guest.click('#accept-time')
+ await guest.click('#show-qr')
+ await guest.waitForSelector('#transfer')
+ assert.equal(await guest.locator('[data-value="reference"]').innerText(),s.get(booking.id).ref)
+ await guest.context().setOffline(true)
+ await guest.waitForSelector('#transfer',{state:"hidden"})
+ await guest.context().setOffline(false)
+ await guest.waitForSelector('#transfer')
+ assert.match(await guest.innerText("#deadline"),/Còn \d+:\d+/)
+ if(process.argv[2])await guest.screenshot({path:process.argv[2]+'/transfer.png',fullPage:true})
+ await promisify(execFile)(process.execPath,['ops.mjs','simulate',booking.id],{env:{...process.env,BOOKING_DATA:dir,PORT:''+port,BOOKING_MODE:'local'}})
+ await guest.click('#refresh-state')
+ await guest.waitForSelector('#confirmed')
+ assert(await guest.locator('#meet-link').isHidden())
+ await admin.click('#refresh');await admin.fill('#meet','https://meet.google.com/abc-defg-hij')
+ await admin.check('#verified');await admin.click('#confirm button')
+ await admin.getByText('Đã xác nhận lịch').waitFor()
+ await guest.goto(s.link(booking,"customer"))
+ await guest.reload()
+ await guest.waitForSelector('#meet-link')
+ assert.equal(await guest.locator('#meet-link').getAttribute('href'),'https://meet.google.com/abc-defg-hij')
+ assert.equal(await guest.evaluate(()=>location.hash),'#dat-lich')
+ assert.deepEqual(errors,[])
+ console.log('PASS V2 mobile → owner → accept → transfer → HMAC → paid → verified Meet → resume')
+}finally{await browser.close();server.close();s.db.close();rmSync(dir,{recursive:true})}

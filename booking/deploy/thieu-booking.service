@@ -1,0 +1,26 @@
+[Unit]
+Description=Thiệu · booking V2
+After=network-online.target thieu-booking.socket
+Requires=thieu-booking.socket
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/thieu-booking/booking
+ExecStart=/usr/bin/node server.mjs
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+StateDirectory=thieu-booking
+StateDirectoryMode=0700
+Environment=BOOKING_MODE=local
+Environment=BOOKING_DATA=/var/lib/thieu-booking/local
+Environment=PORT=4317
+LoadCredentialEncrypted=notifications:/etc/credstore.encrypted/thieu-booking-notifications
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
