@@ -68,7 +68,7 @@ async function downloadQR(url,fetchQR){
 export function build(cfg,clock=Date.now,fetchQR=fetch){
   mkdirSync(cfg.dir,{recursive:true,mode:0o700})
   const s=openStore(join(cfg.dir,"bookings.sqlite"),cfg,clock)
-  const page=readFileSync(new URL("../Thieu-1-1.html",import.meta.url),"utf8")
+  const page=readFileSync(new URL("../index.html",import.meta.url),"utf8")
     .replace('data-booking-mode="offline"','data-booking-mode="'+cfg.mode+'"')
     .replace('<span id="pay-minutes">30</span>','<span id="pay-minutes">'+cfg.payMinutes+'</span>')
   const admin=readFileSync(new URL("owner.html",import.meta.url),"utf8")
@@ -96,7 +96,9 @@ export function build(cfg,clock=Date.now,fetchQR=fetch){
         return res.end(method==="HEAD"?undefined:bytes)
       }
       if(reading && url==="/healthz")return send(res,200,{ok:true,mode:cfg.mode})
-      if(reading && ["/","/Thieu-1-1.html","/owner"].includes(url))return send(res,200,url==="/owner"?admin:page)
+      if(reading && url==="/owner")return send(res,200,admin)
+      // Keep bookmarks to the original file working, including booking fragments.
+      if(reading && ["/","/index.html","/Thieu-1-1.html"].includes(url))return send(res,200,page)
       if(method==="POST" && url==="/api/sepay/webhook"){
         const raw=await rawBody(req)
         verifySePay(raw,req.headers,s.secret,clock())

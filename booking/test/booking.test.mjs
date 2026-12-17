@@ -60,7 +60,7 @@ test("Site icons load from the same origin with the expected formats and caching
    assert.equal((await head.arrayBuffer()).byteLength,0)
  }
 })
-test("V2-A serves the booking client, without preview controls or simulated payment",async t=>{
+test("The homepage serves the booking client without preview controls or simulated payment",async t=>{
  const {url}=await fixture(t)
  const html=await (await fetch(url)).text()
  assert.match(html,/data-booking-mode="local"/)
@@ -68,6 +68,15 @@ test("V2-A serves the booking client, without preview controls or simulated paym
  assert.match(html,/id="save-qr"/)
  assert.match(html,/data-problem=/)
  assert.doesNotMatch(html,/noindex|preview-mode|demo-paid|DEMO-07|sampleQR|Bản xem thử|Gửi yêu cầu thử/)
+})
+test("The index and legacy URLs serve the same booking page as the root",async t=>{
+ const {url}=await fixture(t)
+ const home=await (await fetch(url)).text()
+ for(const path of ["/index.html","/Thieu-1-1.html"]){
+   const response=await fetch(url+path,{redirect:"manual"})
+   assert.equal(response.status,200)
+   assert.ok((await response.text())===home)
+ }
 })
 test("QR download uses the booking invoice and rechecks the hold after fetching the PNG",async t=>{
  const png=Buffer.from("89504e470d0a1a0a00000000","hex")

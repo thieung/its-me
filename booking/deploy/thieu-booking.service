@@ -1,5 +1,5 @@
 [Unit]
-Description=Thiệu · booking V2
+Description=thieunv.space booking service
 After=network-online.target thieu-booking.socket
 Requires=thieu-booking.socket
 

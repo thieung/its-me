@@ -83,5 +83,5 @@ try{
  assert.equal(await guest.locator('#meet-link').getAttribute('href'),'https://meet.google.com/abc-defg-hij')
  assert.equal(await guest.evaluate(()=>location.hash),'#dat-lich')
  assert.deepEqual(errors,[])
- console.log('PASS V2 mobile → owner → accept → transfer → HMAC → paid → verified Meet → resume')
+ console.log('PASS mobile booking → owner → accept → transfer → HMAC → paid → verified Meet → resume')
 }finally{await browser.close();server.close();s.db.close();rmSync(dir,{recursive:true})}
